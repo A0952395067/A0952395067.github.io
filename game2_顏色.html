@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>顏色世界</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .container {
+    background: white;
+    border-radius: 30px;
+    padding: 30px;
+    max-width: 750px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    text-align: center;
+  }
+  h1 { font-size: 2.5em; color: #5fa8a0; margin-bottom: 10px; }
+  .subtitle { font-size: 1.2em; color: #999; margin-bottom: 20px; }
+  .color-display {
+    width: 180px; height: 180px;
+    border-radius: 50%;
+    margin: 0 auto 15px;
+    border: 6px solid #e0e0e0;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    transition: background 0.3s;
+  }
+  .hint {
+    font-size: 1.8em;
+    color: #555;
+    margin-bottom: 20px;
+    font-weight: bold;
+    min-height: 50px;
+  }
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+  .option-btn {
+    padding: 20px;
+    font-size: 2.2em;
+    border: 5px solid #eee;
+    border-radius: 20px;
+    cursor: pointer;
+    background: #fafafa;
+    transition: all 0.15s;
+  }
+  .option-btn:hover { transform: scale(1.05); border-color: #5fa8a0; background: #f0faf8; }
+  .option-btn:active { transform: scale(0.95); }
+  .option-btn.correct {
+    border-color: #4CAF50;
+    background: #c8e6c9 !important;
+    animation: pop 0.4s ease;
+  }
+  .option-btn.wrong {
+    border-color: #f44336;
+    background: #ffcdd2 !important;
+    animation: shake 0.4s ease;
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-12px); }
+    75% { transform: translateX(12px); }
+  }
+  .score-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.3em;
+    color: #666;
+    margin-top: 10px;
+  }
+  .stars { font-size: 1.5em; }
+  .feedback {
+    font-size: 1.8em;
+    font-weight: bold;
+    min-height: 50px;
+    margin-top: 5px;
+  }
+  .confetti-container {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 999;
+  }
+  .confetti {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    animation: confettiFall 2s ease-out forwards;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg) scale(0.3); opacity: 0; }
+  }
+  .btn-restart {
+    padding: 15px 40px;
+    font-size: 1.3em;
+    border: none;
+    border-radius: 15px;
+    background: #5fa8a0;
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+    margin-top: 10px;
+    transition: background 0.2s;
+  }
+  .btn-restart:hover { background: #4d968e; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎨 顏色世界</h1>
+  <div class="subtitle">看看顏色，找出正確的物品！</div>
+  <div class="color-display" id="colorDisplay"></div>
+  <div class="hint" id="hint">這是什麼顏色？</div>
+  <div class="options" id="options"></div>
+  <div class="feedback" id="feedback"></div>
+  <div class="score-bar">
+    <span class="stars" id="stars">⭐⭐</span>
+    <span id="scoreText">第 1 / 10 題</span>
+  </div>
+  <button class="btn-restart hidden" id="restartBtn" onclick="restartGame()">🔄 再玩一次</button>
+</div>
+<div class="confetti-container" id="confettiContainer"></div>
+<script>
+  const questions = [
+    { color: '#FF0000', colorName: '紅色', items: ['🍎 蘋果', '🍓 草莓', '🌹 玫瑰花', '🚗 消防車'], emoji: '🔴' },
+    { color: '#FFA500', colorName: '橙色', items: ['🍊 橘子', '🥕 胡蘿蔔', '🎃 南瓜', '🦁 獅子'], emoji: '🟠' },
+    { color: '#FFD700', colorName: '黃色', items: ['🍌 香蕉', '🌻 向日葵', '⭐ 星星', '🐥 小雞'], emoji: '🟡' },
+    { color: '#008000', colorName: '綠色', items: ['🍏 青蘋果', '🌿 葉子', '🐸 青蛙', '🥦 花椰菜'], emoji: '🟢' },
+    { color: '#0000FF', colorName: '藍色', items: ['🌊 大海', '👕 藍色衣服', '🦋 蝴蝶', '🚓 警車'], emoji: '🔵' },
+    { color: '#800080', colorName: '紫色', items: ['🍇 葡萄', '💜 愛心', '🦄 獨角獸', '🔮 水晶球'], emoji: '🟣' },
+    { color: '#FF69B4', colorName: '粉紅色', items: ['🌸 櫻花', '🎀 蝴蝶結', '💗 愛心', '🩷 粉紅裙'], emoji: '🩷' },
+    { color: '#8B4513', colorName: '棕色', items: ['🧸 泰迪熊', '🍫 巧克力', '🌰 栗子', '🪵 木頭'], emoji: '🟤' },
+    { color: '#000000', colorName: '黑色', items: ['🐧 企鵝', '🎱 8號球', '🖤 黑心', '🐈‍⬛ 黑貓'], emoji: '⚫' },
+    { color: '#FFFFFF', colorName: '白色', items: ['☁️ 白雲', '🐇 兔子', '⚪ 白球', '🕊️ 鴿子'], emoji: '⚪', border: '#ccc' },
+  ];
+
+  let idx = 0, score = 0, answered = false;
+
+  function shuffle(a) { for (let i=a.length-1; i>0; i--) { let j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+  function playSound(type) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (type === 'correct') {
+        [784, 988, 1175].forEach((freq, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.connect(g); g.connect(ctx.destination);
+          o.frequency.value = freq; o.type = 'triangle';
+          g.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.1);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.3);
+          o.start(ctx.currentTime + i * 0.1);
+          o.stop(ctx.currentTime + i * 0.1 + 0.3);
+        });
+        setTimeout(() => playCheer(ctx), 450);
+      } else {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 180; o.type = 'square';
+        g.gain.setValueAtTime(0.15, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        o.start(); o.stop(ctx.currentTime + 0.35);
+      }
+    } catch(e) {}
+  }
+  function playCheer(ctx) {
+    try {
+      for (let i = 0; i < 5; i++) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 500 + Math.random() * 500;
+        o.type = 'sine';
+        g.gain.setValueAtTime(0.12, ctx.currentTime + i * 0.07);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.07 + 0.12);
+        o.start(ctx.currentTime + i * 0.07);
+        o.stop(ctx.currentTime + i * 0.07 + 0.12);
+      }
+    } catch(e) {}
+  }
+
+  function showConfetti() {
+    const container = document.getElementById('confettiContainer');
+    const colors = ['#FF6B6B','#4ECDC4','#FFE66D','#A78BFA','#F97316','#FF9FF3','#54A0FF','#FFD93D'];
+    for (let i = 0; i < 50; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti';
+      el.style.left = Math.random() * 100 + '%';
+      el.style.background = colors[Math.random() * colors.length | 0];
+      el.style.width = (5 + Math.random() * 12) + 'px';
+      el.style.height = (5 + Math.random() * 12) + 'px';
+      el.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+      el.style.animationDelay = Math.random() * 0.6 + 's';
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+  }
+
+  function showQuestion() {
+    if (idx >= questions.length) { showResult(); return; }
+    answered = false;
+    const q = questions[idx];
+    document.getElementById('colorDisplay').style.background = q.color;
+    if (q.border) document.getElementById('colorDisplay').style.borderColor = q.border;
+    else document.getElementById('colorDisplay').style.borderColor = '#e0e0e0';
+    document.getElementById('hint').innerHTML = `這是 <strong>${q.colorName}</strong> ！選出一個 ${q.colorName} 的物品`;
+
+    const optsDiv = document.getElementById('options');
+    optsDiv.innerHTML = '';
+    const shuffledItems = shuffle([...q.items]);
+    shuffledItems.forEach(item => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.textContent = item;
+      btn.onclick = () => checkAnswer(btn, item, q);
+      optsDiv.appendChild(btn);
+    });
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('scoreText').textContent = `第 ${idx+1} / ${questions.length} 題`;
+    document.getElementById('stars').textContent = '⭐'.repeat(Math.min(score, 10)) + '☆'.repeat(Math.max(0, 10-score));
+  }
+
+  function checkAnswer(btn, selected, q) {
+    if (answered) return;
+    answered = true;
+    const allBtns = document.getElementById('options').children;
+    const isCorrect = q.items.includes(selected);
+    if (isCorrect) {
+      btn.classList.add('correct');
+      score++;
+      document.getElementById('feedback').textContent = `✅ 答對了！${selected} 是 ${q.colorName}的！🎉`;
+      document.getElementById('feedback').style.color = '#4CAF50';
+      playSound('correct');
+      showConfetti();
+    } else {
+      btn.classList.add('wrong');
+      document.getElementById('feedback').textContent = `❌ ${selected} 不是 ${q.colorName} 喔～再想想！`;
+      document.getElementById('feedback').style.color = '#f44336';
+      playSound('wrong');
+    }
+    setTimeout(() => { idx++; showQuestion(); }, 1800);
+  }
+
+  function showResult() {
+    document.getElementById('colorDisplay').style.background = score === questions.length ? 'linear-gradient(135deg, #FFD700, #FF6B6B)' : '#ddd';
+    document.getElementById('hint').textContent = score === questions.length
+      ? '太棒了！全部答對！你是顏色大師！🌈🌟'
+      : `你答對了 ${score} / ${questions.length} 題，繼續加油！💪`;
+    document.getElementById('options').innerHTML = `<div style="font-size:5em;">${score === questions.length ? '🌈🏆🌈' : '👏'}</div>`;
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('scoreText').textContent = `得分：${score} / ${questions.length}`;
+    document.getElementById('restartBtn').classList.remove('hidden');
+    if (score === questions.length) { playSound('correct'); showConfetti(); }
+  }
+
+  function restartGame() {
+    idx = 0; score = 0;
+    document.getElementById('restartBtn').classList.add('hidden');
+    shuffle(questions);
+    showQuestion();
+  }
+
+  shuffle(questions);
+  showQuestion();
+</script>
+<div class="reflection">
+  <h2>💻 電腦課學習心得</h2>
+  <div class="reflection-content">
+    <p>謝謝老師這學期教我們用 AI 寫程式，我覺得非常有趣！</p>
+    <p>以前我覺得寫程式很難，但是透過 AI 的幫助，我發現只要會下指令，電腦就能幫我寫出一個遊戲。我做了這個「顏色世界」遊戲，讓小朋友可以邊玩邊認識顏色。</p>
+    <p>AI 雖然很厲害，但老師教我們要仔細檢查 AI 寫的程式，因為 AI 有時候會出錯。這堂課讓我學到，AI 是一個很棒的工具，但還是需要人類來把關。</p>
+    <p>以後我想用 AI 做出更多有趣的東西，謝謝老師的教導！😊</p>
+  </div>
+</div>
+<style>
+  .reflection {
+    margin-top: 30px;
+    padding: 25px;
+    background: linear-gradient(135deg, #fff3e0, #f3e5f5);
+    border-radius: 20px;
+    text-align: left;
+  }
+  .reflection h2 {
+    font-size: 1.6em;
+    color: #5a3d8a;
+    margin-bottom: 15px;
+  }
+  .reflection-content p {
+    font-size: 1.1em;
+    line-height: 1.8;
+    color: #444;
+    margin-bottom: 10px;
+  }
+</style>
+</body>
+</html>
